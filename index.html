@@ -1,0 +1,890 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>원서 읽기</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon-180.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="원서 읽기">
+<meta name="theme-color" content="#2f6b5b">
+<style>
+:root{
+  --bg:#f7f5f0; --card:#fff; --ink:#22201c; --muted:#77716a; --line:#e4dfd6;
+  --accent:#2f6b5b; --accent-soft:#e3efe9; --now:#fff6d6; --now-line:#e8c95a;
+  --rec:#c0392b; --done:#2f6b5b;
+}
+@media (prefers-color-scheme: dark){
+  :root{ --bg:#1b1a18; --card:#25231f; --ink:#eeeae3; --muted:#a39d94; --line:#3a3731;
+    --accent:#7cc0a9; --accent-soft:#2b3a34; --now:#3a3420; --now-line:#a38a2f; --rec:#e06a5c; --done:#7cc0a9; }
+}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 -apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo","Noto Sans KR",sans-serif}
+button,select,input,textarea{font:inherit;color:inherit}
+button{cursor:pointer;border:1px solid var(--line);background:var(--card);border-radius:10px;padding:6px 12px}
+button:hover{border-color:var(--accent)}
+button.primary{background:var(--accent);color:#fff;border-color:var(--accent)}
+button.ghost{border-color:transparent;background:transparent}
+button:disabled{opacity:.45;cursor:default}
+select,input[type=text],textarea{background:var(--card);border:1px solid var(--line);border-radius:8px;padding:6px 8px}
+header{position:sticky;top:0;z-index:5;background:var(--bg);border-bottom:1px solid var(--line)}
+.wrap{max-width:860px;margin:0 auto;padding:0 16px}
+.top{display:flex;align-items:center;gap:10px;padding:10px 0;flex-wrap:wrap}
+.top h1{font-size:18px;margin:0 6px 0 0}
+.tabs{display:flex;gap:4px}
+.tabs button{border:none;background:transparent;padding:6px 10px;border-radius:8px;color:var(--muted)}
+.tabs button.on{background:var(--accent-soft);color:var(--ink);font-weight:600}
+.bar{display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center;padding:8px 0 10px;font-size:14px}
+.bar label{display:flex;align-items:center;gap:6px;color:var(--muted)}
+.player{display:flex;gap:6px;align-items:center}
+.player button{min-width:44px;height:40px;font-size:17px}
+.progress{height:6px;background:var(--line);border-radius:3px;overflow:hidden;flex:1;min-width:80px}
+.progress>i{display:block;height:100%;background:var(--done);width:0}
+main{padding:14px 0 120px}
+.sent{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:10px 12px;margin:8px 0;display:grid;grid-template-columns:34px 1fr;gap:4px 8px}
+.sent.now{background:var(--now);border-color:var(--now-line)}
+.sent .no{color:var(--muted);font-size:13px;padding-top:3px;text-align:right}
+.sent .en{font-size:18px;line-height:1.5;cursor:pointer}
+.sent .en[contenteditable=true]{outline:2px solid var(--accent);border-radius:6px;padding:2px 4px;cursor:text}
+.sent .ko{grid-column:2;color:var(--muted);font-size:15px}
+.sent .ko.hidden{display:none}
+.sent .tools{grid-column:2;display:flex;gap:4px;flex-wrap:wrap;align-items:center}
+.sent .tools button{padding:3px 9px;font-size:13px;border-radius:8px}
+.sent .tools .sp{flex:1}
+.rec-on{background:var(--rec)!important;color:#fff!important;border-color:var(--rec)!important}
+.has-rec{border-color:var(--accent)!important}
+.check{font-size:13px;color:var(--muted)}
+.check.on{color:var(--done);font-weight:600}
+.panel{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px;margin:12px 0}
+.panel h2{font-size:17px;margin:0 0 8px}
+.panel p.help{color:var(--muted);font-size:14px;margin:4px 0 10px}
+textarea{width:100%;min-height:220px;line-height:1.5}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:8px 0}
+.empty{text-align:center;color:var(--muted);padding:50px 10px}
+.toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:8px 16px;border-radius:20px;font-size:14px;opacity:0;transition:opacity .2s;pointer-events:none;z-index:20}
+.toast.show{opacity:.92}
+.status{font-size:13px;color:var(--muted)}
+.banner{position:sticky;top:0;z-index:6;margin:10px 0 0;padding:10px 12px;border-radius:10px;background:var(--now);border:1px solid var(--now-line);font-size:14px}
+.banner button{margin:4px 4px 0 0;font-size:13px}
+.chlist .ch{display:flex;gap:8px;align-items:center;padding:6px 0;border-bottom:1px solid var(--line)}
+.chlist .ch .t{flex:1}
+.step{display:inline-block;padding:2px 8px;border-radius:6px;background:var(--accent-soft);font-size:13px;margin-left:4px}
+@media (max-width:600px){ .sent .en{font-size:17px} .player button{min-width:40px} }
+
+/* ---------- 책으로 읽기 (누런 종이) ---------- */
+:root{
+  --desk:#cdbf9f; --paper:#efe3c3; --paper-ink:#3a2e20; --paper-muted:#8a7556;
+  --mark:rgba(222,170,50,.38); --hover:rgba(150,110,40,.10);
+  --noise:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='240' height='240'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='3' stitchTiles='stitch'/><feColorMatrix values='0 0 0 0 .42  0 0 0 0 .32  0 0 0 0 .18  0 0 0 .16 0'/></filter><rect width='100%' height='100%' filter='url(%23n)'/></svg>");
+  --fibers:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='600' height='600'><filter id='f'><feTurbulence type='fractalNoise' baseFrequency='.012 .09' numOctaves='2' seed='7'/><feColorMatrix values='0 0 0 0 .55  0 0 0 0 .42  0 0 0 0 .2  0 0 0 .06 0'/></filter><rect width='100%' height='100%' filter='url(%23f)'/></svg>");
+}
+@media (prefers-color-scheme: dark){
+  /* 어두운 모드에서도 종이는 누런 종이 그대로, 책상만 어둡게 */
+  :root{ --desk:#24201a; --desk-ink:#efe3c3; --desk-muted:#a8987b; --desk-on:rgba(255,255,255,.12); }
+}
+.tabs button{white-space:nowrap}
+body.bookmode{background:var(--desk)}
+body.bookmode header{background:var(--desk);border-bottom-color:transparent}
+body.bookmode .tabs button{color:var(--desk-muted,var(--paper-muted))}
+body.bookmode .tabs button.on{background:var(--desk-on,rgba(255,255,255,.28));color:var(--desk-ink,var(--paper-ink))}
+body.bookmode .top h1{color:var(--desk-ink,var(--paper-ink));font-family:"Iowan Old Style","Palatino","Georgia",serif;font-weight:600}
+body.bookmode main{padding-bottom:140px}
+.paper{
+  max-width:680px;margin:10px auto 0;padding:60px 58px 70px;
+  background-color:var(--paper);background-image:var(--noise),var(--fibers);
+  color:var(--paper-ink);border-radius:3px;
+  box-shadow:0 1px 2px rgba(60,40,10,.25),0 10px 30px rgba(60,40,10,.22),inset 0 0 90px rgba(120,80,20,.20),inset 0 0 14px rgba(120,80,20,.18);
+  font-family:"Iowan Old Style","Palatino","Book Antiqua","Georgia",serif;
+  font-size:20px;line-height:1.78;
+}
+.paper .runhead{text-align:center;font-size:12px;letter-spacing:.32em;text-transform:uppercase;color:var(--paper-muted);margin-bottom:46px}
+.paper .chsel{font:inherit;font-size:12px;letter-spacing:.2em;text-transform:uppercase;color:var(--paper-muted);background:transparent;border:none;text-align:center;text-align-last:center;cursor:pointer;padding:0}
+.paper h2{text-align:center;font-weight:400;font-size:26px;letter-spacing:.04em;margin:0 0 6px}
+.paper .orn{text-align:center;color:var(--paper-muted);margin:0 0 34px;font-size:18px}
+.paper p{margin:0;text-indent:1.6em;text-align:justify;hyphens:auto;-webkit-hyphens:auto}
+.paper p.first{text-indent:0}
+.paper p.first::first-letter{float:left;font-size:3.3em;line-height:.82;padding:.06em .08em 0 0;color:var(--paper-ink)}
+.paper .tocbtn{background:none;border:none;padding:0;font:inherit;letter-spacing:inherit;text-transform:inherit;color:inherit;text-decoration:underline dotted;text-underline-offset:3px}
+.paper .tocbtn:hover{color:var(--paper-ink)}
+.paper .toc-h{font-style:italic;margin-bottom:44px}
+.toc-row{display:flex;align-items:baseline;gap:6px;padding:5px 0;cursor:pointer}
+.toc-row .tt{white-space:nowrap}
+.toc-row .lead{flex:1;border-bottom:2px dotted rgba(90,70,40,.45);transform:translateY(-5px);min-width:20px}
+.toc-row .pg{min-width:2em;text-align:right;font-variant-numeric:oldstyle-nums}
+.toc-row.lv0{font-style:italic;font-size:1.08em;margin-top:22px}
+.toc-row.lv1{padding-left:2.2em}
+.toc-row.lv2{margin-top:22px;font-size:.95em}
+.toc-row.lv0+.toc-row.lv1{margin-top:2px}
+.toc-row:not(.todo):hover .tt{text-decoration:underline;text-underline-offset:4px}
+.toc-row.todo{opacity:.42;cursor:default}
+.toc-note{text-align:center!important;color:var(--paper-muted);font-size:13px;margin-top:40px!important;text-indent:0!important;font-family:-apple-system,"Apple SD Gothic Neo",sans-serif}
+@media (max-width:600px){ .toc-row .tt{white-space:normal} }
+.paper p.sec{margin-top:2.2em;text-indent:0}
+.paper .sc{font-variant:small-caps;font-weight:600;letter-spacing:.04em;font-size:1.08em}
+.paper p.verse{text-indent:0;text-align:center;font-style:italic;font-size:1.08em;line-height:1.5;margin:1.1em auto;max-width:24em}
+.paper p.verse:not(.verse + .verse){margin-top:3.2em}
+.paper .s{cursor:pointer;border-radius:3px;transition:background .15s;-webkit-box-decoration-break:clone;box-decoration-break:clone}
+.paper .s:hover{background:var(--hover)}
+.paper .s.sel{background:var(--hover);text-decoration:underline dotted var(--paper-muted);text-underline-offset:4px}
+.paper .s.playing{background:var(--mark)}
+.paper .endnav{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-top:48px;font-size:15px}
+.paper .endnav button{white-space:nowrap;flex:none}
+.paper .endnav .chsel{min-width:0;flex:1;max-width:60%}
+.paper .endnav button{background:transparent;border:none;color:var(--paper-muted);font-family:inherit;font-style:italic;padding:4px 0}
+.paper .endnav button:hover{color:var(--paper-ink)}
+.paper .folio{text-align:center;color:var(--paper-muted);font-size:13px;margin-top:30px}
+.paper .emptybook{text-align:center;color:var(--paper-muted);font-style:italic}
+.pill{position:fixed;left:50%;bottom:18px;transform:translateX(-50%);z-index:8;display:flex;gap:4px;align-items:center;
+  background:rgba(40,32,22,.88);color:#f3e9d2;padding:6px;border-radius:999px;box-shadow:0 6px 20px rgba(0,0,0,.25);font-size:14px;max-width:calc(100vw - 24px)}
+.pill button,.pill select{background:transparent;border:none;color:inherit;border-radius:999px;padding:7px 12px;white-space:nowrap}
+.pill button:hover{background:rgba(255,255,255,.12)}
+.pill .hint{padding:0 12px;opacity:.8;white-space:nowrap}
+.kocard{position:fixed;left:50%;bottom:74px;transform:translateX(-50%);z-index:8;max-width:min(560px,calc(100vw - 32px));
+  background:var(--paper);color:var(--paper-ink);border:1px solid rgba(120,90,40,.3);border-radius:12px;padding:10px 14px;font-size:15px;box-shadow:0 6px 20px rgba(0,0,0,.18)}
+@media (max-width:600px){
+  .paper{padding:34px 22px 44px;font-size:18px;margin-top:4px}
+  .paper p{text-align:left}
+  .tabs button{padding:6px 7px;font-size:14px}
+  .top h1{font-size:16px}
+  .paper .runhead{margin-bottom:28px}
+  .pill{font-size:13px} .pill button,.pill select{padding:7px 8px}
+}
+</style>
+</head>
+<body>
+<header>
+  <div class="wrap">
+    <div class="top">
+      <h1 id="bookTitle">The Present</h1>
+      <div class="tabs">
+        <button data-tab="book" class="on">책으로 읽기</button>
+        <button data-tab="read">문장별 공부</button>
+        <button data-tab="add">글 넣기</button>
+        <button data-tab="settings">설정·백업</button>
+      </div>
+    </div>
+    <div id="readBar">
+      <div class="bar">
+        <select id="chapterSel" aria-label="장 고르기"></select>
+        <div class="progress" title="이 장 진도"><i id="progFill"></i></div>
+        <span class="status" id="progText"></span>
+      </div>
+      <div class="bar">
+        <div class="player">
+          <button id="btnPrev" title="이전 문장 (←)">⏮</button>
+          <button id="btnPlay" class="primary" title="재생/멈춤 (스페이스)">▶</button>
+          <button id="btnNext" title="다음 문장 (→)">⏭</button>
+        </div>
+        <label>방식
+          <select id="mode">
+            <option value="one">한 문장만</option>
+            <option value="echo">따라 말하기 (쉬고 다음)</option>
+            <option value="all">이어서 쭉</option>
+          </select>
+        </label>
+        <label>반복 <select id="repeat"><option>1</option><option>2</option><option>3</option><option>5</option></select>번</label>
+        <label>속도 <select id="speed"><option value="0.75">0.75</option><option value="0.8">0.8</option><option value="0.9">0.9</option><option value="1" selected>1.0</option></select></label>
+        <label>쉬는 시간 <select id="gap"><option value="1">문장 길이만큼</option><option value="1.5" selected>1.5배</option><option value="2">2배</option></select></label>
+        <label><input type="checkbox" id="showKo"> 해석 모두 보기</label>
+      </div>
+    </div>
+  </div>
+</header>
+
+<div class="wrap">
+<div id="banner" class="banner" hidden></div>
+<main>
+  <section id="tab-book"></section>
+  <section id="tab-read" hidden></section>
+
+  <section id="tab-add" hidden>
+    <div class="panel">
+      <h2>새 장 넣기</h2>
+      <p class="help">아이폰 카메라로 책 쪽을 비추고, 글자 위를 길게 눌러 <b>텍스트 인식 → 복사</b>한 뒤 여기에 붙여넣으세요. 여러 쪽을 이어서 붙여도 돼요. 줄바꿈은 알아서 이어 붙이고, 빈 줄은 문단 나눔으로 봐요.</p>
+      <div class="row">
+        <select id="addTarget" aria-label="어디에 넣을지"></select>
+        <input type="text" id="newChTitle" placeholder="새 장 이름 (예: 2장)" style="flex:1;min-width:160px">
+      </div>
+      <textarea id="newChText" placeholder="여기에 영어 본문을 붙여넣기"></textarea>
+      <div class="row">
+        <button id="btnPreview">문장 나눠 보기</button>
+        <button id="btnAddCh" class="primary">넣기</button>
+        <span class="status" id="previewInfo"></span>
+      </div>
+      <div id="previewList"></div>
+    </div>
+
+    <div class="panel">
+      <h2>해석 한꺼번에 넣기</h2>
+      <p class="help">고른 장의 문장 순서대로 한국어 해석을 <b>한 줄에 하나씩</b> 붙여넣으세요. 빈 줄은 건너뛰어요.</p>
+      <div class="row"><select id="koChSel"></select></div>
+      <textarea id="koText" placeholder="1번 문장 해석&#10;2번 문장 해석&#10;..." style="min-height:160px"></textarea>
+      <div class="row"><button id="btnKo" class="primary">해석 넣기</button><span class="status" id="koInfo"></span></div>
+    </div>
+  </section>
+
+  <section id="tab-settings" hidden>
+    <div class="panel" id="phonePanel" hidden>
+      <h2>📱 맥에서 받은 파일 넣기</h2>
+      <p class="help">맥에서 <b>「폰으로 보낼 파일 만들기」</b>로 만든 파일(<code>원서읽기-폰용-….json</code>)을 AirDrop 으로 받은 뒤, 아래 버튼 → <b>파일</b>에서 골라 주세요.<br>책 글·해석·원어민 소리가 <b>이 폰 안에만</b> 저장돼요. 이 폰의 녹음과 진도는 그대로 남아요.</p>
+      <div class="row"><button id="btnBundlePick" class="primary">파일 고르기</button><input type="file" id="bundleFile" hidden><span class="status" id="bundleInfo"></span></div>
+    </div>
+    <div class="panel">
+      <h2>원어민 목소리</h2>
+      <p class="help" id="voiceHelp">맥 안에서 만드는 목소리예요. 처음 듣는 문장은 2~3초 기다려야 하고, 한 번 만든 소리는 저장돼서 바로 나와요.</p>
+      <div class="row">
+        <select id="voice"></select>
+        <button id="btnVoiceTest">들어 보기</button>
+      </div>
+    </div>
+    <div class="panel" id="prepPanel">
+      <h2>장 음성 미리 만들기</h2>
+      <p class="help">한 장의 모든 문장 소리를 미리 만들어 두면 공부할 때 기다리지 않아요. 문장 하나에 약 3초 걸려요.</p>
+      <div class="row">
+        <select id="prepChSel"></select>
+        <button id="btnPrep" class="primary">미리 만들기</button>
+        <span class="status" id="prepInfo"></span>
+      </div>
+    </div>
+    <div class="panel">
+      <h2>장 관리</h2>
+      <div class="chlist" id="chList"></div>
+    </div>
+    <div class="panel">
+      <h2>백업</h2>
+      <p class="help">글·해석·진도를 파일 하나로 내려받아요. (소리와 녹음은 맥의 <code>원서읽기/data</code> 폴더에 그대로 있어요.) 이 파일은 책 본문이 들어 있으니 다른 사람과 나누지 마세요.</p>
+      <div class="row">
+        <button id="btnExport">백업 파일 내려받기</button>
+        <label class="row" style="margin:0"><button id="btnImportPick">백업에서 되살리기</button><input type="file" id="importFile" accept=".json,application/json" hidden></label>
+      </div>
+    </div>
+    <div class="panel">
+      <h2>단축키</h2>
+      <p class="help">스페이스 재생/멈춤 · ← → 이전/다음 문장 · R 녹음 시작/끝 · C 원어민↔내 목소리 비교 · K 해석 보기</p>
+    </div>
+  </section>
+</main>
+</div>
+<div class="kocard" id="kocard" hidden></div>
+<div class="pill" id="pill" hidden>
+  <span class="hint" id="pillHint">문장을 누르면 읽어 줘요</span>
+  <button id="pillPlay" hidden>▶ 여기서부터 듣기</button>
+  <button id="pillKo" hidden>해석</button>
+  <button id="pillStudy" hidden>공부하기 →</button>
+  <select id="pillSpeed" aria-label="속도"><option value="0.75">0.75×</option><option value="0.8">0.8×</option><option value="0.9">0.9×</option><option value="1">1.0×</option></select>
+</div>
+<div class="toast" id="toast"></div>
+
+<script>
+// ================= 데이터 =================
+let book = { title: "The Present", chapters: [], progress: {}, settings: {} };
+let recs = new Set();
+const $ = (s) => document.querySelector(s);
+const uid = () => Math.random().toString(36).slice(2, 10);
+const S = () => book.settings;
+
+// ================= 폰 모드 (맥 없이 · 폰 안에 저장) =================
+// https 주소(폰용 주소)로 열면 폰 모드. 맥에서 시험할 땐 ?phone 을 붙임.
+const PHONE = location.protocol==="https:" || new URLSearchParams(location.search).has("phone");
+const VOICE_NAMES = { af_heart:"미국 여성 (Heart)", af_bella:"미국 여성 (Bella)", am_michael:"미국 남성 (Michael)", am_fenrir:"미국 남성 (Fenrir)", bf_emma:"영국 여성 (Emma)", bm_george:"영국 남성 (George)" };
+let dbP=null;
+const DB=()=> dbP ||= new Promise((res,rej)=>{ const r=indexedDB.open("wonseo",1);
+  r.onupgradeneeded=()=>{ const d=r.result; for(const n of ["kv","audio","rec"]) d.createObjectStore(n); };
+  r.onsuccess=()=>res(r.result); r.onerror=()=>rej(r.error); });
+async function idb(store, mode, fn){ const d=await DB(); return new Promise((res,rej)=>{ const t=d.transaction(store,mode); const r=fn(t.objectStore(store));
+  t.oncomplete=()=>res(r && "result" in r ? r.result : undefined); t.onerror=()=>rej(t.error); t.onabort=()=>rej(t.error); }); }
+const idbGet=(st,k)=>idb(st,"readonly",s=>s.get(k));
+const idbPut=(st,k,v)=>idb(st,"readwrite",s=>s.put(v,k));
+const idbKeys=(st)=>idb(st,"readonly",s=>s.getAllKeys());
+async function sha16(t){ const h=await crypto.subtle.digest("SHA-1",new TextEncoder().encode(t.trim())); return [...new Uint8Array(h)].map(b=>b.toString(16).padStart(2,"0")).join("").slice(0,16); }
+function b64Blob(b64,type){ const bin=atob(b64); const u=new Uint8Array(bin.length); for(let i=0;i<bin.length;i++) u[i]=bin.charCodeAt(i); return new Blob([u],{type}); }
+
+function toast(msg){ const t=$("#toast"); t.textContent=msg; t.classList.add("show"); clearTimeout(toast._t); toast._t=setTimeout(()=>t.classList.remove("show"),1800); }
+
+let saveTimer=null, unsaved=false;
+function banner(html){ const b=$("#banner"); b.innerHTML=html; b.hidden=!html; }
+function save(force=false){ unsaved=true; clearTimeout(saveTimer); saveTimer=setTimeout(async()=>{
+  try{
+    if(PHONE){ book.rev=(book.rev||0)+1; await idbPut("kv","book",JSON.parse(JSON.stringify(book))); unsaved=false; banner(""); return; }
+    const r=await fetch("/api/book"+(force?"?force=1":""),{method:"PUT",headers:{"Content-Type":"application/json"},body:JSON.stringify(book)});
+    if(r.status===409){ stale(); return; }
+    if(!r.ok) throw 0;
+    book.rev=(await r.json()).rev; unsaved=false; banner("");
+  }
+  catch{
+    if(PHONE){ banner("⚠️ 폰에 저장이 안 됐어요. 폰 저장 공간을 확인해 주세요."); setTimeout(()=>{ if(unsaved) save(force); },3000); return; }
+    // 서버가 꺼져 있으면 고친 내용을 잃지 않게 계속 다시 시도
+    banner(`⚠️ 아직 저장 안 됨 — 앱이 꺼져 있어요. 이 화면은 닫지 말고 <b>「앱 켜기」</b>를 다시 눌러 주세요. 켜지면 저절로 저장돼요.`);
+    setTimeout(()=>{ if(unsaved) save(force); },3000);
+  }
+},300); }
+window.addEventListener("beforeunload",(e)=>{ if(unsaved){ e.preventDefault(); e.returnValue=""; } });
+
+function stale(){
+  // 다른 곳(Claude가 파일을 고쳤거나 다른 창)에서 책이 바뀜 → 어느 쪽을 남길지 고르게 함
+  banner(`책 내용이 다른 곳에서 바뀌었어요 (예: Claude가 해석을 넣음).
+    <button id="bnReload">새 내용 불러오기</button>
+    <button id="bnKeep">이 화면 내용으로 저장</button>`);
+  $("#bnReload").onclick=()=>{ unsaved=false; location.reload(); };
+  $("#bnKeep").onclick=()=>{ if(confirm("이 화면 내용으로 덮어쓸까요? 다른 곳에서 바뀐 내용은 없어져요.")) save(true); };
+}
+async function load(){
+  let voices;
+  if(PHONE){
+    book = (await idbGet("kv","book")) || { title:"The Present", chapters:[], progress:{}, settings:{} };
+    recs = new Set(await idbKeys("rec"));
+    const vs=[...new Set((await idbKeys("audio")).map(k=>String(k).split("/")[0]))];
+    voices = Object.fromEntries((vs.length?vs:["af_heart"]).map(v=>[v,VOICE_NAMES[v]||v]));
+    $("#phonePanel").hidden=false; $("#prepPanel").hidden=true;
+    $("#voiceHelp").textContent="맥에서 받은 파일에 들어 있는 목소리예요. 고친 문장처럼 소리가 없는 문장은 폰 기본 목소리로 읽어요.";
+    navigator.storage?.persist?.();
+    if(location.protocol==="https:" && navigator.serviceWorker) navigator.serviceWorker.register("sw.js").catch(()=>{});
+  } else {
+    book = await (await fetch("/api/book")).json();
+    recs = new Set(await (await fetch("/api/recs")).json());
+    voices = await (await fetch("/api/voices")).json();
+  }
+  book.settings ||= {}; book.progress ||= {};
+  $("#voice").innerHTML = Object.entries(voices).map(([k,v])=>`<option value="${k}">${v}</option>`).join("");
+  const s=S();
+  $("#voice").value = s.voice || "af_heart";
+  $("#mode").value = s.mode || "echo";
+  $("#repeat").value = s.repeat || "1";
+  $("#speed").value = s.speed || "1";
+  $("#gap").value = s.gap || "1.5";
+  $("#showKo").checked = !!s.showKo;
+  $("#pillSpeed").value = $("#speed").value;
+  $("#bookTitle").textContent = book.title || "The Present";
+  renderChapterSelects();
+  renderRead();
+  showTab(s.tab==="read" ? "read" : "book");
+  // 지난번 읽던 문장으로
+  const ch=curCh(); const at=ch ? ch.sentences.findIndex(x=>x.id===s.bookPos) : -1;
+  if(curTab==="book" && at>0){ bookCur=at; markBook(); setTimeout(()=>document.querySelector(`#tab-book .s[data-i="${at}"]`)?.scrollIntoView({block:"center"}),50); }
+  if(PHONE && !book.chapters.length){ showTab("settings"); toast("맥에서 받은 파일을 먼저 넣어 주세요"); }
+}
+
+// ================= 문장 나누기 =================
+function cleanText(raw){
+  return raw
+    .replace(/\r/g,"")
+    .replace(/[‘’]/g,"'").replace(/[“”]/g,'"')
+    .replace(/(\w)-[ \t]*\n[ \t]*(\w)/g,"$1-$2")   // 줄 끝 하이픈은 붙여서 남김 (well-known). 잘린 단어면 ⋯로 고치기
+    .split(/\n\s*\n/)                          // 빈 줄 = 문단
+    .map(p=>p.replace(/\s*\n\s*/g," ").replace(/\s+/g," ").trim())
+    .filter(Boolean);
+}
+const ABBR = /\b(Mr|Mrs|Ms|Dr|St|Jr|Sr|vs|etc|e\.g|i\.e)\.$/i;
+function splitSentences(raw){
+  const out=[];
+  const seg = (typeof Intl!=="undefined" && Intl.Segmenter) ? new Intl.Segmenter("en",{granularity:"sentence"}) : null;
+  for(const para of cleanText(raw)){
+    let parts = seg ? [...seg.segment(para)].map(x=>x.segment.trim()).filter(Boolean)
+                    : para.match(/[^.!?]+[.!?]+["')\]]*|[^.!?]+$/g).map(s=>s.trim());
+    // 약어 뒤에서 잘린 것, 따옴표만 남은 조각, 소문자로 시작하는 조각(대화문 "...," he said)은 앞 문장에 붙이기
+    const merged=[];
+    for(const p of parts){
+      const prev = merged[merged.length-1];
+      if(prev && (ABBR.test(prev) || /^["')\]]+$/.test(p) || /^[a-z]/.test(p) || p.length<3)) merged[merged.length-1]=prev+" "+p;
+      else merged.push(p);
+    }
+    merged.forEach((s,i)=>out.push({en:s, p: i===0}));
+  }
+  guessParas(out);
+  return out;
+}
+// 책 화면의 문단 나누기 추정: 빈 줄 + 대화 따옴표로 판단 (틀리면 ⋯ → 6 으로 고침)
+const ATTR=/^(he|she|they|[A-Z][a-z]+)\s+(asked|said|replied|inquired|added|admitted|wanted to know|continued|confessed|answered|explained)\b/i;
+function guessParas(list){
+  let inside=false; const words=s=>s.split(/\s+/).length;
+  list.forEach((s,i)=>{
+    const t=s.en.trim(), starts=t.startsWith('"');
+    if(i>0 && !s.p){
+      const prev=list[i-1].en.trim(), prevNarr=!prev.includes('"');
+      if(inside) s.p=starts;                                                 // 말이 이어지다 따옴표로 다시 열면 새 문단
+      else if(!starts && ATTR.test(t) && words(t)<=6 && /"\s*$/.test(prev)) s.p=false;   // "…?" she asked.
+      else if(starts) s.p = !( (!prevNarr && !/"\s*$/.test(prev)) || (prevNarr && words(prev)<=4) ); // 같은 사람이 이어 말함 / He laughed. "…"
+      else s.p = !prevNarr;
+    }
+    if(i===0) s.p=true;
+    let q=(t.match(/"/g)||[]).length; if(starts&&inside) q--; if(q%2) inside=!inside;
+  });
+}
+
+// ================= 화면: 읽기 =================
+const curCh = () => book.chapters.find(c=>c.id===S().chapterId) || book.chapters[0];
+let cur = 0; // 지금 문장 번호
+
+function renderChapterSelects(){
+  const opts = book.chapters.map(c=>`<option value="${c.id}">${esc(c.title)} (${c.sentences.length}문장)</option>`).join("");
+  for(const id of ["#chapterSel","#koChSel","#prepChSel"]) { $(id).innerHTML = opts || `<option value="">아직 장이 없어요</option>`; }
+  const ch=curCh(); if(ch){ $("#chapterSel").value=ch.id; $("#koChSel").value=ch.id; $("#prepChSel").value=ch.id; }
+  const prevTarget=$("#addTarget").value;
+  $("#addTarget").innerHTML = `<option value="">새 장으로 넣기</option>` + book.chapters.map(c=>`<option value="${c.id}">「${esc(c.title)}」 뒤에 이어 붙이기</option>`).join("");
+  if(book.chapters.some(c=>c.id===prevTarget)) $("#addTarget").value=prevTarget;
+  $("#newChTitle").hidden = !!$("#addTarget").value;
+  $("#chList").innerHTML = book.chapters.map((c,i)=>`<div class="ch"><span class="t">${esc(c.title)} · ${c.sentences.length}문장</span>
+    <button data-act="rename" data-i="${i}">이름 바꾸기</button>
+    ${i<book.chapters.length-1?`<button data-act="merge" data-i="${i}" title="다음 장을 이 장 뒤에 붙여 한 장으로">다음 장 붙이기</button>`:""}
+    <button data-act="up" data-i="${i}" ${i?"":"disabled"}>↑</button>
+    <button data-act="del" data-i="${i}">지우기</button></div>`).join("") || `<p class="help">아직 장이 없어요.</p>`;
+}
+function esc(s){ return String(s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c])); }
+
+function renderRead(){
+  const ch=curCh(); const box=$("#tab-read");
+  renderBook();
+  if(!ch){ box.innerHTML=`<div class="empty">아직 책 글이 없어요.<br><br><button class="primary" onclick="showTab('add')">글 넣기로 가기</button></div>`; updateProgress(); return; }
+  if(cur>=ch.sentences.length) cur=Math.max(0,ch.sentences.length-1);
+  const showKo=$("#showKo").checked;
+  box.innerHTML = ch.sentences.map((s,i)=>{
+    const done=!!book.progress[s.id];
+    return `<div class="sent ${i===cur?"now":""}" data-i="${i}" id="s-${i}">
+      <div class="no">${i+1}</div>
+      <div class="en" data-act="play">${esc(s.en)}</div>
+      <div class="ko ${showKo?"":"hidden"}">${s.ko?esc(s.ko):'<i>해석 없음 — 오른쪽 ⋯ 에서 적을 수 있어요</i>'}</div>
+      <div class="tools">
+        <button data-act="play" title="듣기">▶ 듣기</button>
+        <button data-act="rec" class="${recs.has(s.id)?"has-rec":""}" title="녹음 (R)">🎙 녹음</button>
+        <button data-act="mine" ${recs.has(s.id)?"":"disabled"} title="내 목소리">내 소리</button>
+        <button data-act="cmp" ${recs.has(s.id)?"":"disabled"} title="원어민→나→원어민 (C)">↔ 비교</button>
+        <button data-act="ko" title="해석 보기 (K)">해석</button>
+        <span class="sp"></span>
+        <button data-act="done" class="ghost check ${done?"on":""}">${done?"✓ 했어요":"○ 표시"}</button>
+        <button data-act="more" class="ghost" title="고치기">⋯</button>
+      </div>
+    </div>`;
+  }).join("");
+  updateProgress();
+}
+// ================= 책으로 읽기 =================
+let bookCur=-1, bookPlaying=false;
+// 책처럼 둥근 따옴표로 보여 주기 (저장된 글은 그대로)
+const curly=(t)=>t.replace(/(^|[\s(\[—–-])"/g,"$1“").replace(/"/g,"”")
+  .replace(/(\w)'(\w)/g,"$1’$2").replace(/(^|[\s(\[—–-])'/g,"$1‘").replace(/'/g,"’");
+// 목차 쪽: 책 목차(book.toc)를 보여 주고, 같은 이름의 장이 있으면 눌러서 이동
+let bookView="page";
+const findCh=(t)=>book.chapters.find(c=>c.title.trim().toLowerCase()===t.trim().toLowerCase());
+function renderToc(box){
+  const rows=(book.toc||[]).map(e=>{
+    const c=findCh(e.t);
+    return `<div class="toc-row lv${e.lv||0} ${c?"":"todo"}" ${c?`data-ch="${c.id}"`:""} title="${c?"이 장 읽기":"아직 안 넣은 부분"}">
+      <span class="tt">${esc(e.t)}</span><span class="lead"></span><span class="pg">${e.pg??""}</span></div>`;
+  }).join("");
+  const extra=book.chapters.filter(c=>!(book.toc||[]).some(e=>findCh(e.t)===c))
+    .map(c=>`<div class="toc-row lv0" data-ch="${c.id}"><span class="tt">${esc(c.title)}</span><span class="lead"></span><span class="pg"></span></div>`).join("");
+  box.innerHTML=`<article class="paper toc">
+    <div class="runhead">${esc(book.title||"The Present")}</div>
+    <h2 class="toc-h">Table of Contents</h2>
+    <div class="toc-list">${rows}${extra}</div>
+    <p class="toc-note">흐린 줄은 아직 넣지 않은 부분이에요.</p>
+  </article>`;
+}
+function renderBook(){
+  const box=$("#tab-book"); const ch=curCh();
+  if(bookView==="toc" && (book.toc||[]).length){ renderToc(box); $("#pill").hidden=true; return; }
+  if(curTab==="book") $("#pill").hidden=!ch;
+  if(!ch){ box.innerHTML=`<div class="paper"><p class="emptybook">아직 책 글이 없어요.<br><br><button onclick="showTab('add')">글 넣기로 가기</button></p></div>`; $("#pill").hidden=true; return; }
+  const idx=book.chapters.indexOf(ch);
+  const opts=book.chapters.map(c=>`<option value="${c.id}" ${c.id===ch.id?"selected":""}>${esc(c.title)}</option>`).join("");
+  let html=`<article class="paper">
+    <div class="runhead">${esc(book.title||"The Present")}${(book.toc||[]).length?` · <button class="tocbtn" data-toc="1">목차</button>`:""}</div>
+    <h2>${esc(ch.title)}</h2>
+    <div class="orn">❦</div>`;
+  let open=false, first=true;
+  ch.sentences.forEach((s,i)=>{
+    if(i===0 || s.p){ if(open) html+="</p>";
+      const cls = s.v ? "verse" : first ? "first" : s.sec ? "sec" : "";
+      html+=`<p class="${cls}">`; open=true; first=false; }
+    else html+=" ";
+    let txt=esc(curly(s.en));
+    if(s.sec && !(i===0)) txt=txt.replace(/^(\S+)/,'<span class="sc">$1</span>');   // 새 단락 첫 단어는 작은 대문자 (책처럼)
+    html+=`<span class="s" data-i="${i}">${txt}</span>`;
+  });
+  if(open) html+="</p>";
+  html+=`<div class="endnav">
+      <button data-nav="${idx-1}" style="visibility:${idx>0?"visible":"hidden"}">← 앞 장</button>
+      <select class="chsel" id="bookChSel" aria-label="장 고르기">${opts}</select>
+      <button data-nav="${idx+1}" style="visibility:${idx<book.chapters.length-1?"visible":"hidden"}">다음 장 →</button>
+    </div>
+    <div class="folio">— ${idx+1} —</div>
+  </article>`;
+  box.innerHTML=html;
+  if(bookCur>=ch.sentences.length) bookCur=-1;
+  markBook();
+}
+function markBook(){
+  document.querySelectorAll("#tab-book .s.sel,#tab-book .s.playing").forEach(e=>e.classList.remove("sel","playing"));
+  const el=document.querySelector(`#tab-book .s[data-i="${bookCur}"]`);
+  if(el) el.classList.add(bookPlaying?"playing":"sel");
+  const has=bookCur>=0;
+  $("#pillHint").hidden=has; $("#pillKo").hidden=!has; $("#pillStudy").hidden=!has; $("#pillPlay").hidden=!has;
+  $("#pillPlay").textContent = bookPlaying ? "■ 멈춤" : "▶ 여기서부터 듣기";
+  const card=$("#kocard");
+  if(has && $("#pillKo").classList.contains("on")){ const s=curCh().sentences[bookCur]; card.textContent = s.ko || "(이 문장은 아직 해석이 없어요)"; card.hidden=false; }
+  else card.hidden=true;
+}
+function bookScrollTo(i){
+  const el=document.querySelector(`#tab-book .s[data-i="${i}"]`); if(!el) return;
+  const r=el.getBoundingClientRect();
+  if(r.top<90 || r.bottom>innerHeight-130) el.scrollIntoView({block:"center",behavior:"smooth"});
+}
+async function bookPlay(i, continuous){
+  stopAll(); const tok=++playToken; const ch=curCh();
+  bookPlaying=true;
+  while(tok===playToken && i<ch.sentences.length){
+    bookCur=i; markBook(); bookScrollTo(i);
+    if(S().bookPos!==ch.sentences[i].id){ S().bookPos=ch.sentences[i].id; save(); }
+    const ok=await playUrl(ttsUrl(ch.sentences[i].en), parseFloat($("#speed").value), tok);
+    if(!ok || !continuous || tok!==playToken) break;
+    await sleep(ch.sentences[i+1]?.p ? 650 : 280, tok);
+    i++;
+  }
+  if(tok===playToken){ bookPlaying=false; markBook(); }
+}
+$("#tab-book").addEventListener("click",(e)=>{
+  if(e.target.closest("[data-toc]")){ stopAll(); bookView="toc"; renderBook(); window.scrollTo(0,0); return; }
+  const row=e.target.closest(".toc-row[data-ch]");
+  if(row){ bookView="page"; bookCur=-1; S().chapterId=row.dataset.ch; cur=0; save(); renderChapterSelects(); renderRead(); showTab("book"); return; }
+  const nav=e.target.closest("[data-nav]");
+  if(nav){ const c=book.chapters[+nav.dataset.nav]; if(c){ stopAll(); bookPlaying=false; bookCur=-1; S().chapterId=c.id; cur=0; save(); renderChapterSelects(); renderRead(); window.scrollTo(0,0);} return; }
+  const s=e.target.closest(".s"); if(!s) return;
+  const i=+s.dataset.i;
+  if(bookPlaying && i===bookCur){ stopAll(); bookPlaying=false; markBook(); return; }
+  bookPlay(i,false);
+});
+$("#tab-book").addEventListener("change",(e)=>{
+  if(e.target.id!=="bookChSel") return;
+  stopAll(); bookPlaying=false; bookCur=-1; S().chapterId=e.target.value; cur=0; save(); renderChapterSelects(); renderRead(); window.scrollTo(0,0);
+});
+$("#pillPlay").onclick=()=>{ if(bookPlaying){ stopAll(); bookPlaying=false; markBook(); } else bookPlay(Math.max(bookCur,0),true); };
+$("#pillKo").onclick=()=>{ $("#pillKo").classList.toggle("on"); $("#pillKo").textContent=$("#pillKo").classList.contains("on")?"해석 닫기":"해석"; markBook(); };
+$("#pillStudy").onclick=()=>{ const i=bookCur; stopAll(); bookPlaying=false; showTab("read"); setCur(i); };
+$("#pillSpeed").onchange=()=>{ $("#speed").value=$("#pillSpeed").value; S().speed=$("#speed").value; save(); };
+$("#speed").addEventListener("change",()=>{ $("#pillSpeed").value=$("#speed").value; });
+
+function updateProgress(){
+  const ch=curCh(); if(!ch){ $("#progFill").style.width="0"; $("#progText").textContent=""; return; }
+  const n=ch.sentences.length, d=ch.sentences.filter(s=>book.progress[s.id]).length;
+  $("#progFill").style.width = n? (100*d/n)+"%" : "0";
+  $("#progText").textContent = `${n}문장 중 ${d}문장`;
+}
+function setCur(i, scroll=true){
+  const ch=curCh(); if(!ch) return;
+  cur=Math.max(0,Math.min(i,ch.sentences.length-1));
+  document.querySelectorAll(".sent.now").forEach(e=>e.classList.remove("now"));
+  const el=$("#s-"+cur); if(el){ el.classList.add("now"); if(scroll) el.scrollIntoView({block:"center",behavior:"smooth"}); }
+}
+
+// ================= 소리 =================
+const audio = new Audio(); audio.preload="auto";
+let playToken = 0;   // 재생 순서를 끊을 때 쓰는 번호
+let playing = false;
+function setPlaying(v){ playing=v; $("#btnPlay").textContent = v?"⏸":"▶"; }
+const sleep=(ms,tok)=>new Promise(r=>{ const t=setTimeout(r,ms); if(tok!==undefined) sleep.cancel=()=>{clearTimeout(t);r();}; });
+const ttsUrl = (text)=>"tts:"+text;
+const recUrl = (id)=>"rec:"+id;
+// "tts:문장" / "rec:문장id" → 실제로 틀 주소 (맥: 서버 주소, 폰: 폰 안에 저장된 소리)
+let lastBlob=null, lastSpoken=false;
+async function resolveSrc(u){
+  if(u.startsWith("tts:")){ const text=u.slice(4), v=$("#voice").value;
+    if(!PHONE) return `/api/tts?voice=${encodeURIComponent(v)}&text=${encodeURIComponent(text)}`;
+    const h=await sha16(text);
+    let blob=await idbGet("audio",v+"/"+h);
+    if(!blob) for(const k of Object.keys(VOICE_NAMES)){ blob=await idbGet("audio",k+"/"+h); if(blob) break; }
+    return blob ? URL.createObjectURL(blob) : null; }
+  if(u.startsWith("rec:")){ const id=u.slice(4);
+    if(!PHONE) return `/api/rec/${id}?t=${Date.now()}`;
+    const blob=await idbGet("rec",id); return blob ? URL.createObjectURL(blob) : null; }
+  return u;
+}
+// 폰에 소리가 없는 문장(고친 문장 등)은 폰 기본 영어 목소리로
+function speak(text, rate, tok){
+  return new Promise((resolve)=>{
+    if(!window.speechSynthesis){ toast("이 문장은 소리가 없어요"); return resolve(false); }
+    const u=new SpeechSynthesisUtterance(text); u.lang="en-US"; u.rate=rate;
+    const end=(ok)=>{ u.onend=u.onerror=null; resolve(ok); };
+    u.onend=()=>end(tok===playToken); u.onerror=()=>end(false);
+    stopNow=()=>{ speechSynthesis.cancel(); end(false); };
+    lastSpoken=true; speechSynthesis.cancel(); speechSynthesis.speak(u);
+  });
+}
+
+function playUrl(url, rate, tok){
+  return new Promise(async (resolve)=>{
+    if(tok!==playToken) return resolve(false);
+    let src=null; try{ src=await resolveSrc(url); }catch{}
+    if(tok!==playToken) return resolve(false);
+    if(!src){ if(url.startsWith("tts:")) return resolve(await speak(url.slice(4),rate,tok)); toast("녹음을 못 찾았어요"); return resolve(false); }
+    lastSpoken=false;
+    if(lastBlob) URL.revokeObjectURL(lastBlob); lastBlob = src.startsWith("blob:") ? src : null;
+    audio.src=src; audio.playbackRate=rate; audio.preservesPitch=true;
+    let waitMsg = setTimeout(()=>toast("목소리 만드는 중… 잠깐만요"),900);
+    const end=(ok)=>{ clearTimeout(waitMsg); audio.onended=audio.onerror=audio.onplaying=null; resolve(ok); };
+    audio.onplaying=()=>clearTimeout(waitMsg);
+    audio.onended=()=>end(true);
+    audio.onerror=()=>{ toast("소리를 못 불러왔어요"); end(false); };
+    stopNow = ()=>{ audio.pause(); end(false); };
+    audio.play().catch(()=>end(false));
+  });
+}
+let stopNow = ()=>{};
+function stopAll(){ playToken++; stopNow(); if(sleep.cancel) sleep.cancel(); setPlaying(false); if(bookPlaying){ bookPlaying=false; markBook(); } }
+
+async function playSentence(i, tok){
+  const ch=curCh(); const s=ch.sentences[i]; if(!s) return false;
+  setCur(i);
+  const rate=parseFloat($("#speed").value), rep=parseInt($("#repeat").value), mode=$("#mode").value;
+  for(let r=0;r<rep;r++){
+    const t0=performance.now();
+    const ok = await playUrl(ttsUrl(s.en), rate, tok);
+    if(!ok || tok!==playToken) return false;
+    const dur = (!lastSpoken && audio.duration && isFinite(audio.duration)) ? audio.duration*1000/rate : (performance.now()-t0);
+    if(mode==="echo" || (rep>1 && r<rep-1)) { await sleep(mode==="echo" ? dur*parseFloat($("#gap").value) + 300 : 400, tok); if(tok!==playToken) return false; }
+  }
+  return true;
+}
+async function run(from){
+  stopAll(); const tok=++playToken; setPlaying(true);
+  const ch=curCh(); if(!ch){ setPlaying(false); return; }
+  const mode=$("#mode").value;
+  let i=from;
+  while(tok===playToken && i<ch.sentences.length){
+    const ok=await playSentence(i,tok);
+    if(!ok || mode==="one") break;
+    i++;
+    if(mode==="all") await sleep(250,tok);
+  }
+  if(tok===playToken) setPlaying(false);
+}
+
+// 원어민 → 나 → 원어민
+async function compare(i){
+  const s=curCh().sentences[i]; if(!recs.has(s.id)) return toast("먼저 녹음해 주세요");
+  stopAll(); const tok=++playToken; setPlaying(true); setCur(i);
+  const rate=parseFloat($("#speed").value);
+  toast("원어민 → 내 목소리 → 원어민");
+  if(await playUrl(ttsUrl(s.en),rate,tok)){ await sleep(400,tok);
+    if(await playUrl(recUrl(s.id),1,tok)){ await sleep(400,tok); await playUrl(ttsUrl(s.en),rate,tok); } }
+  if(tok===playToken) setPlaying(false);
+}
+async function playMine(i){
+  const s=curCh().sentences[i]; stopAll(); const tok=++playToken; setPlaying(true); setCur(i,false);
+  await playUrl(recUrl(s.id),1,tok); if(tok===playToken) setPlaying(false);
+}
+
+// ================= 녹음 =================
+let rec=null, recChunks=[], recFor=null, recStream=null;
+function pickMime(){
+  if(!window.MediaRecorder) return "";
+  for(const m of ["audio/mp4","audio/webm;codecs=opus","audio/webm","audio/ogg"]) if(MediaRecorder.isTypeSupported(m)) return m;
+  return "";
+}
+async function toggleRec(i){
+  if(rec){ rec.stop(); return; }
+  stopAll();
+  const s=curCh().sentences[i]; setCur(i,false);
+  try{
+    recStream = await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true,autoGainControl:true}});
+  }catch(e){ return toast("마이크를 쓸 수 없어요. 브라우저에서 마이크 허용을 눌러 주세요"); }
+  const mime=pickMime();
+  rec = new MediaRecorder(recStream, mime?{mimeType:mime}:undefined);
+  recChunks=[]; recFor=s.id;
+  rec.ondataavailable=e=>{ if(e.data.size) recChunks.push(e.data); };
+  rec.onstop=async()=>{
+    recStream.getTracks().forEach(t=>t.stop());
+    const type=rec.mimeType||mime||"audio/webm";
+    const blob=new Blob(recChunks,{type}); rec=null; markRecBtn(i,false);
+    if(blob.size<1000){ toast("녹음이 너무 짧아요"); return; }
+    try{
+      if(PHONE) await idbPut("rec",recFor,blob);
+      else { const r=await fetch(`/api/rec/${recFor}`,{method:"POST",headers:{"Content-Type":type},body:blob}); if(!r.ok) throw 0; }
+    }catch{ return toast("녹음 저장이 안 됐어요"); }
+    recs.add(recFor);
+    if(!book.progress[recFor]){ book.progress[recFor]=Date.now(); save(); }
+    renderRead(); setCur(i,false);
+    toast("녹음 저장! 내 목소리 들려줄게요");
+    playMine(i);
+  };
+  rec.start(); markRecBtn(i,true); toast("녹음 중… 다 읽으면 🎙 다시 누르기");
+}
+function markRecBtn(i,on){ const b=document.querySelector(`#s-${i} [data-act=rec]`); if(b){ b.classList.toggle("rec-on",on); b.textContent=on?"■ 녹음 끝":"🎙 녹음"; } }
+
+// ================= 문장 고치기 =================
+function moreMenu(i){
+  const ch=curCh(); const s=ch.sentences[i];
+  const choice = prompt(
+`${i+1}번 문장 고치기 — 번호를 적어 주세요
+1  영어 문장 고치기
+2  해석 적기/고치기
+3  다음 문장과 합치기
+4  두 문장으로 나누기
+5  이 문장 지우기
+6  책 화면에서 여기서 새 문단 시작 / 앞 문단에 붙이기 (지금: ${s.p||i===0?"새 문단":"앞 문단에 붙음"})`, "");
+  if(!choice) return;
+  if(choice==="1"){ const v=prompt("영어 문장", s.en); if(v&&v.trim()){ s.en=v.trim(); save(); renderRead(); setCur(i,false);} }
+  else if(choice==="2"){ const v=prompt("한국어 해석", s.ko||""); if(v!==null){ s.ko=v.trim(); save(); renderRead(); setCur(i,false);} }
+  else if(choice==="3"){ const n=ch.sentences[i+1]; if(!n) return toast("다음 문장이 없어요"); s.en=s.en+" "+n.en; if(n.ko) s.ko=(s.ko?s.ko+" ":"")+n.ko; ch.sentences.splice(i+1,1); save(); renderRead(); setCur(i,false); }
+  else if(choice==="4"){ const v=prompt("나눌 자리에 | 를 넣어 주세요", s.en); if(v&&v.includes("|")){ const [a,...b]=v.split("|"); s.en=a.trim(); ch.sentences.splice(i+1,0,{id:uid(),en:b.join(" ").trim(),ko:""}); save(); renderRead(); setCur(i,false);} }
+  else if(choice==="6"){ if(i===0) return toast("첫 문장은 늘 새 문단이에요"); s.p=!s.p; save(); renderRead(); setCur(i,false); toast(s.p?"여기서 새 문단이 시작돼요":"앞 문단에 붙였어요"); }
+  else if(choice==="5"){ if(confirm("이 문장을 지울까요?")){ ch.sentences.splice(i,1); save(); renderRead(); setCur(Math.min(i,ch.sentences.length-1),false);} }
+}
+
+// ================= 이벤트 =================
+$("#tab-read").addEventListener("click",(e)=>{
+  const b=e.target.closest("[data-act]"); const card=e.target.closest(".sent"); if(!card) return;
+  const i=+card.dataset.i; const act=b?b.dataset.act:null;
+  if(!act){ setCur(i,false); return; }
+  if(act==="play") run(i);
+  else if(act==="rec") toggleRec(i);
+  else if(act==="mine") playMine(i);
+  else if(act==="cmp") compare(i);
+  else if(act==="ko"){ card.querySelector(".ko").classList.toggle("hidden"); setCur(i,false); }
+  else if(act==="done"){ const s=curCh().sentences[i]; if(book.progress[s.id]) delete book.progress[s.id]; else book.progress[s.id]=Date.now(); save(); b.classList.toggle("on"); b.textContent=book.progress[s.id]?"✓ 했어요":"○ 표시"; updateProgress(); }
+  else if(act==="more") moreMenu(i);
+});
+$("#btnPlay").onclick=()=>{ if(playing) stopAll(); else run(cur); };
+$("#btnPrev").onclick=()=>{ const was=playing; stopAll(); setCur(cur-1); if(was) run(cur); };
+$("#btnNext").onclick=()=>{ const was=playing; stopAll(); setCur(cur+1); if(was) run(cur); };
+for(const id of ["mode","repeat","speed","gap","voice"]) $("#"+id).addEventListener("change",()=>{ S()[id]=$("#"+id).value; save(); });
+$("#showKo").addEventListener("change",()=>{ S().showKo=$("#showKo").checked; save(); renderRead(); setCur(cur,false); });
+$("#chapterSel").addEventListener("change",()=>{ stopAll(); S().chapterId=$("#chapterSel").value; cur=0; save(); renderChapterSelects(); renderRead(); window.scrollTo(0,0); });
+
+document.addEventListener("keydown",(e)=>{
+  if(e.target.matches("input,textarea,select") || e.metaKey || e.ctrlKey || e.altKey) return;
+  if(curTab==="book"){
+    const ch=curCh(); if(!ch) return;
+    if(e.code==="Space"){ e.preventDefault(); $("#pillPlay").hidden ? bookPlay(0,true) : $("#pillPlay").click(); }
+    else if(e.key==="ArrowRight"){ e.preventDefault(); bookPlay(Math.min(bookCur+1,ch.sentences.length-1),false); }
+    else if(e.key==="ArrowLeft"){ e.preventDefault(); bookPlay(Math.max(bookCur-1,0),false); }
+    else if(e.key==="k"||e.key==="K"){ if(bookCur>=0) $("#pillKo").click(); }
+    return;
+  }
+  if($("#tab-read").hidden) return;
+  if(e.code==="Space"){ e.preventDefault(); $("#btnPlay").click(); }
+  else if(e.key==="ArrowRight"){ e.preventDefault(); $("#btnNext").click(); }
+  else if(e.key==="ArrowLeft"){ e.preventDefault(); $("#btnPrev").click(); }
+  else if(e.key==="r"||e.key==="R"){ toggleRec(cur); }
+  else if(e.key==="c"||e.key==="C"){ compare(cur); }
+  else if(e.key==="k"||e.key==="K"){ const el=document.querySelector(`#s-${cur} .ko`); if(el) el.classList.toggle("hidden"); }
+});
+
+// 탭
+let curTab="book";
+function showTab(t, keepScroll=false){
+  if(t!==curTab) stopAll();
+  curTab=t;
+  document.querySelectorAll(".tabs button").forEach(b=>b.classList.toggle("on",b.dataset.tab===t));
+  for(const x of ["book","read","add","settings"]) $("#tab-"+x).hidden = x!==t;
+  $("#readBar").hidden = t!=="read";
+  document.body.classList.toggle("bookmode", t==="book");
+  $("#pill").hidden = t!=="book" || !curCh() || bookView==="toc";
+  if(t!=="book") $("#kocard").hidden=true;
+  if((t==="book"||t==="read") && S().tab!==t){ S().tab=t; save(); }
+  if(!keepScroll) window.scrollTo(0,0);
+}
+document.querySelectorAll(".tabs button").forEach(b=>b.onclick=()=>showTab(b.dataset.tab));
+
+// 글 넣기
+$("#btnPreview").onclick=()=>{
+  const list=splitSentences($("#newChText").value);
+  $("#previewInfo").textContent = list.length ? `${list.length}문장으로 나눴어요. 잘못 잘린 곳은 넣은 뒤 ⋯ 버튼으로 고칠 수 있어요.` : "글이 없어요";
+  $("#previewList").innerHTML = list.map((s,i)=>`<div class="sent"><div class="no">${i+1}</div><div class="en">${esc(s.en)}</div></div>`).join("");
+};
+$("#btnAddCh").onclick=()=>{
+  const list=splitSentences($("#newChText").value);
+  if(!list.length) return toast("붙여넣은 글이 없어요");
+  const target=book.chapters.find(c=>c.id===$("#addTarget").value);
+  let ch, title;
+  if(target){
+    ch=target; title=target.title; cur=ch.sentences.length;
+    ch.sentences.push(...list.map(s=>({id:uid(), en:s.en, ko:"", p:s.p})));
+  }else{
+    title=$("#newChTitle").value.trim() || `${book.chapters.length+1}장`;
+    ch={id:uid(), title, sentences:list.map(s=>({id:uid(), en:s.en, ko:"", p:s.p}))};
+    book.chapters.push(ch); cur=0;
+  }
+  S().chapterId=ch.id; save();
+  $("#newChText").value=""; $("#newChTitle").value=""; $("#previewList").innerHTML=""; $("#previewInfo").textContent="";
+  renderChapterSelects(); renderRead(); showTab("read"); setCur(cur);
+  toast(target ? `「${title}」 뒤에 ${list.length}문장 이어 붙였어요` : `${title} 추가! ${list.length}문장`);
+};
+$("#addTarget").addEventListener("change",()=>{ $("#newChTitle").hidden = !!$("#addTarget").value; });
+$("#btnKo").onclick=()=>{
+  const ch=book.chapters.find(c=>c.id===$("#koChSel").value); if(!ch) return;
+  const lines=$("#koText").value.split("\n").map(s=>s.trim()).filter(Boolean);
+  if(!lines.length) return toast("해석이 없어요");
+  lines.forEach((l,i)=>{ if(ch.sentences[i]) ch.sentences[i].ko=l.replace(/^\d+[.)]\s*/,""); });
+  save(); renderRead();
+  $("#koInfo").textContent = lines.length===ch.sentences.length ? `${lines.length}줄 모두 넣었어요` : `문장 ${ch.sentences.length}개, 해석 ${lines.length}줄 — 개수가 달라요. 순서를 확인해 주세요`;
+};
+
+// 설정
+$("#btnVoiceTest").onclick=async()=>{ stopAll(); const tok=++playToken; await playUrl(ttsUrl("I read a few pages every night, and little by little, the story becomes my own."),1,tok); };
+let prepPoll=null;
+$("#btnPrep").onclick=async()=>{
+  const chId=$("#prepChSel").value; if(!chId) return;
+  await fetch("/api/prepare",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({chapterId:chId,voice:$("#voice").value})});
+  clearInterval(prepPoll);
+  prepPoll=setInterval(async()=>{
+    const p=await (await fetch("/api/prepare")).json();
+    $("#prepInfo").textContent = p.error ? "문제가 생겼어요: "+p.error : p.running ? `만드는 중 ${p.done}/${p.total}` : `다 만들었어요 (${p.done}/${p.total})`;
+    if(!p.running){ clearInterval(prepPoll); }
+  },1500);
+};
+$("#chList").addEventListener("click",(e)=>{
+  const b=e.target.closest("button"); if(!b) return; const i=+b.dataset.i; const ch=book.chapters[i];
+  if(b.dataset.act==="rename"){ const v=prompt("장 이름",ch.title); if(v&&v.trim()){ ch.title=v.trim(); } }
+  else if(b.dataset.act==="merge"){ const n=book.chapters[i+1]; if(!n||!confirm(`「${n.title}」(${n.sentences.length}문장)을 「${ch.title}」 뒤에 붙여 한 장으로 만들까요?`)) return;
+    ch.sentences.push(...n.sentences); book.chapters.splice(i+1,1); if(S().chapterId===n.id) S().chapterId=ch.id; toast("한 장으로 합쳤어요"); }
+  else if(b.dataset.act==="up"&&i>0){ [book.chapters[i-1],book.chapters[i]]=[book.chapters[i],book.chapters[i-1]]; }
+  else if(b.dataset.act==="del"){ if(!confirm(`「${ch.title}」을 지울까요? 이 장의 글과 해석이 없어져요. (백업 파일이 있으면 되살릴 수 있어요)`)) return; book.chapters.splice(i,1); if(S().chapterId===ch.id) S().chapterId=book.chapters[0]?.id; }
+  save(); renderChapterSelects(); renderRead();
+});
+$("#btnExport").onclick=()=>{
+  const d=new Date(); const name=`원서읽기-백업-${d.getFullYear()}${String(d.getMonth()+1).padStart(2,"0")}${String(d.getDate()).padStart(2,"0")}.json`;
+  const a=document.createElement("a"); a.href=URL.createObjectURL(new Blob([JSON.stringify(book,null,1)],{type:"application/json"})); a.download=name; a.click();
+  toast("백업 파일을 내려받았어요");
+};
+$("#btnImportPick").onclick=()=>$("#importFile").click();
+$("#importFile").onchange=async()=>{
+  const f=$("#importFile").files[0]; if(!f) return;
+  try{ const b=JSON.parse(await f.text()); if(!Array.isArray(b.chapters)) throw 0;
+    if(!confirm(`백업(${b.chapters.length}장)으로 바꿀까요? 지금 내용은 이 백업으로 덮여요.`)) return;
+    b.rev=book.rev; book=b; book.settings ||= {}; book.progress ||= {}; save(); renderChapterSelects(); renderRead(); toast("되살렸어요"); }
+  catch{ toast("백업 파일이 아니에요"); }
+  $("#importFile").value="";
+};
+
+// 폰: 맥에서 받은 파일 넣기
+$("#btnBundlePick").onclick=()=>$("#bundleFile").click();
+$("#bundleFile").onchange=async()=>{
+  const f=$("#bundleFile").files[0]; if(!f) return;
+  const info=$("#bundleInfo"); info.textContent="넣는 중… 잠깐만요";
+  try{
+    const b=JSON.parse(await f.text());
+    if(b.kind!=="wonseo-bundle" || !b.book || !Array.isArray(b.book.chapters)) throw new Error("not bundle");
+    const entries=Object.entries(b.audio||{});
+    await idb("audio","readwrite",s=>{ for(const [k,v] of entries) s.put(b64Blob(v,"audio/mpeg"),k); });
+    const nb=b.book, old=book;
+    // 이 폰의 진도·설정은 남기고, 글·해석·목차는 맥 것으로
+    nb.progress={...(nb.progress||{})}; for(const [k,v] of Object.entries(old.progress||{})) nb.progress[k]=Math.max(nb.progress[k]||0,v);
+    if(old.chapters?.length) nb.settings={...(nb.settings||{}), ...(old.settings||{})};
+    nb.rev=old.rev||0; book=nb; book.settings ||= {};
+    if(!book.chapters.some(c=>c.id===S().chapterId)) S().chapterId=book.chapters[0]?.id;
+    book.rev=(book.rev||0)+1; await idbPut("kv","book",JSON.parse(JSON.stringify(book))); unsaved=false;
+    const n=book.chapters.reduce((a,c)=>a+c.sentences.length,0);
+    info.textContent=`다 넣었어요 · ${book.chapters.length}장 · 문장 ${n}개 · 원어민 소리 ${entries.length}개`;
+    location.reload();
+  }catch(e){ console.error(e); info.textContent="이 파일은 넣을 수 없어요. 맥에서 만든 「원서읽기-폰용」 파일인지 확인해 주세요."; }
+  $("#bundleFile").value="";
+};
+// 아이폰: 첫 터치 때 소리 잠금 풀기
+if(PHONE) document.addEventListener("touchend",function unlock(){ audio.muted=true; audio.src="data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEAQB8AAIA+AAACABAAZGF0YQAAAAA="; audio.play().catch(()=>{}).finally(()=>{ audio.pause(); audio.muted=false; }); document.removeEventListener("touchend",unlock); },{once:true});
+
+load().catch((e)=>{ console.error(e); if(PHONE){ $("#tab-read").innerHTML=`<div class="empty">폰 저장 공간을 열 수 없어요.<br>Safari 개인정보 보호 브라우징이면 끄고 다시 열어 주세요.</div>`; return; } $("#tab-read").innerHTML=`<div class="empty">앱 서버와 연결이 안 돼요.<br>「앱 켜기」를 다시 눌러 주세요.</div>`; });
+</script>
+</body>
+</html>
